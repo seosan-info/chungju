@@ -1801,7 +1801,9 @@ def _terminal_train_sections(data) -> list:
             head.append("요금")
         if has_dur:
             head.append("소요")
-        head += ["출발 시각", "하루 편수", "비고"]
+        notes = [str(r.get("note") or "").strip() for r in rs]
+        common_note = notes[0] if notes and len(set(notes)) == 1 and notes[0] else ""
+        head += ["출발 시각", "편수"] + ([] if common_note else ["비고"])
         rows = []
         for r in rs:
             times = [str(x) for x in (r.get("times") or []) if x]
@@ -1813,7 +1815,8 @@ def _terminal_train_sections(data) -> list:
             row.append(" · ".join(f'<span class="nw">{esc(x)}</span>' for x in times)
                        if times else "출발 시각은 예매처 확인")
             row.append(f'<span class="nw">{len(times)}회</span>' if times else "")
-            row.append(esc(r.get("note") or ""))
+            if not common_note:
+                row.append(esc(r.get("note") or ""))
             rows.append(row)
         kind_n = Counter(r.get("kind") for r in rs if r.get("kind"))
         kind_txt = " · ".join(f"{k} {n}" for k, n in kind_n.items())
@@ -1823,7 +1826,10 @@ def _terminal_train_sections(data) -> list:
             desc_bits.append(f'<p class="desc">{esc(name)} — {esc(info)}</p>')
         if kind_txt:
             desc_bits.append(f'<p class="meta">{esc(kind_txt)}</p>')
-        secs.append((title, t.get("note") or "", "\n".join(desc_bits + [_table_cells(head, rows)])))
+        note_txt = t.get("note") or ""
+        if common_note:
+            note_txt = (note_txt + " " + common_note + "입니다.").strip()
+        secs.append((title, note_txt, "\n".join(desc_bits + [_table_cells(head, rows)])))
     ts = [x for x in (data.get("trains") or []) if isinstance(x, dict)]
     if ts:
         bits = ['<ul class="list">']
