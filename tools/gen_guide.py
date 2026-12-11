@@ -1719,6 +1719,18 @@ def _routes_sections(bus):
             secs.append((f"{region} 시내버스 노선", "", _table(
                 ["노선", "구분", "기점", "종점", "첫차", "막차"],
                 [[r.get("no"), r.get("tp"), r.get("start"), r.get("end"), r.get("first"), r.get("last")] for r in arr])))
+    # E-2) 충주) routes 가 목록 [{no, tp, dirs[], first, last}] — 노선별 운행 방면·첫차·막차
+    if isinstance(routes, list):
+        lst = [x for x in routes if isinstance(x, dict)]
+        if lst:
+            rows = []
+            for r in lst:
+                dirs = r.get("dirs")
+                dir_txt = " / ".join(str(d) for d in dirs) if isinstance(dirs, list) else (dirs or "")
+                rows.append([r.get("no"), r.get("tp"), dir_txt, r.get("first"), r.get("last")])
+            secs.append((f"시내버스 노선 {fmt(len(lst))}개",
+                         "첫차·막차는 기점 출발 기준입니다. 출발 시각은 교통 상황에 따라 달라질 수 있습니다.",
+                         _table(["노선", "구분", "운행 방면", "첫차", "막차"], rows)))
     cc = [x for x in (bus.get("city_codes") or []) if isinstance(x, dict)]
     if cc:
         secs.append(("시내버스 운영 정보", "", _table(
@@ -1749,9 +1761,61 @@ def _routes_sections(bus):
     return secs
 
 
+def _terminal_train_sections(data) -> list:
+    """DATA.terminals / DATA.trains (충주) — 시외·고속버스 시간표와 기차역 안내."""
+    secs = []
+    for t in (data.get("terminals") or []):
+        if not isinstance(t, dict):
+            continue
+        rs = [x for x in (t.get("routes") or []) if isinstance(x, dict)]
+        if not rs:
+            continue
+        name = t.get("name") or "터미널"
+        info = " · ".join(str(x) for x in (t.get("addr"), t.get("tel")) if x)
+        has_fare = any(r.get("fare") for r in rs)
+        has_dur = any(r.get("dur") for r in rs)
+        head = ["행선지", "구분"] + (["요금"] if has_fare else []) + (["소요"] if has_dur else [])
+        head += ["출발 시각", "하루 편수", "비고"]
+        rows = []
+        for r in rs:
+            times = [str(x) for x in (r.get("times") or []) if x]
+            row = [r.get("dest"), r.get("kind")]
+            if has_fare:
+                row.append(r.get("fare"))
+            if has_dur:
+                row.append(r.get("dur"))
+            row += [" · ".join(times), f"{len(times)}회" if times else "", r.get("note")]
+            rows.append(row)
+        kind_n = Counter(r.get("kind") for r in rs if r.get("kind"))
+        kind_txt = " · ".join(f"{k} {n}" for k, n in kind_n.items())
+        title = f"{name} 출발 시외·고속버스 {fmt(len(rs))}개 노선"
+        desc_bits = []
+        if info:
+            desc_bits.append(f'<p class="desc">{esc(name)} — {esc(info)}</p>')
+        if kind_txt:
+            desc_bits.append(f'<p class="meta">{esc(kind_txt)}</p>')
+        secs.append((title, t.get("note") or "", "\n".join(desc_bits + [_table(head, rows)])))
+    ts = [x for x in (data.get("trains") or []) if isinstance(x, dict)]
+    if ts:
+        bits = ['<ul class="list">']
+        for x in ts:
+            bits.append("<li>")
+            bits.append(f'<p class="nm">{esc(x.get("name"))}</p>')
+            meta = " · ".join(str(v) for v in (x.get("line"), x.get("addr")) if v)
+            if meta:
+                bits.append(f'<p class="meta">{esc(meta)}</p>')
+            if x.get("note"):
+                bits.append(f'<p class="desc">{esc(x["note"])}</p>')
+            bits.append("</li>")
+        bits.append("</ul>")
+        secs.append((f"기차역 {fmt(len(ts))}곳", data.get("train_note") or "", "\n".join(bits)))
+    return secs
+
+
 def build_bus_page(site: Site, tabs: list):
     path = "guide/bus/"
-    secs = _routes_sections(site.bus) + routes_json_sections(site.routes_json)
+    secs = (_routes_sections(site.bus) + routes_json_sections(site.routes_json)
+            + _terminal_train_sections(site.data))
     title = f"{site.label} 버스 시간표 — 시내버스 실시간 도착·첫차 막차·시외버스 요금 | {site.label} 생활정보"
     desc = (f"{site.label} 시내버스 시간표와 실시간 도착, 첫차·막차, 시외·고속버스 행선지별 출발 시각과 요금을 정리했습니다. "
             f"버스 탈 때 바로 찾아볼 수 있게 표로 옮겼습니다.")
