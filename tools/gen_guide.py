@@ -557,6 +557,7 @@ th,td{padding:7px 9px;border-bottom:1px solid var(--line2);text-align:left;verti
 th{background:#fafbf8;font-size:12px;color:var(--ink2)}
 td.w{white-space:normal;min-width:120px}
 td.cell{white-space:normal;overflow-wrap:anywhere}
+.nw{white-space:nowrap;overflow-wrap:normal}
 .sum{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:6px}
 .sum li{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13.5px}
 .sum b{color:var(--gold)}
@@ -1575,6 +1576,19 @@ def _table(headers, rows, cls=""):
     return "\n".join(out)
 
 
+def _table_cells(headers, rows):
+    """셀에 이미 만든 HTML(nowrap span 등)을 그대로 넣는 표. 값은 호출 쪽에서 esc 한다."""
+    out = ['<div class="scrollwrap"><table>']
+    out.append("<thead><tr>" + "".join(f"<th>{esc(h)}</th>" for h in headers) + "</tr></thead><tbody>")
+    for r in rows:
+        cells = []
+        for v in r:
+            cells.append(f'<td class="cell">{v if v not in (None, "") else "-"}</td>')
+        out.append("<tr>" + "".join(cells) + "</tr>")
+    out.append("</tbody></table></div>")
+    return "\n".join(out)
+
+
 def _routes_sections(bus):
     """사이트마다 다른 bus 자료 구조를 공통 섹션 목록으로 바꾼다."""
     secs = []  # (제목, 설명, html)
@@ -1719,7 +1733,7 @@ def _routes_sections(bus):
             secs.append((f"{region} 시내버스 노선", "", _table(
                 ["노선", "구분", "기점", "종점", "첫차", "막차"],
                 [[r.get("no"), r.get("tp"), r.get("start"), r.get("end"), r.get("first"), r.get("last")] for r in arr])))
-    # E-2) 충주) routes 가 목록 [{no, tp, dirs[], first, last}] — 노선별 운행 방면·첫차·막차
+    # E-2) 충주) routes 가 목록 [{no, tp, dirs[], first, last}] — 노선별 운행 방면·운행 시각
     if isinstance(routes, list):
         lst = [x for x in routes if isinstance(x, dict)]
         if lst:
@@ -1727,10 +1741,18 @@ def _routes_sections(bus):
             for r in lst:
                 dirs = r.get("dirs")
                 dir_txt = " / ".join(str(d) for d in dirs) if isinstance(dirs, list) else (dirs or "")
-                rows.append([r.get("no"), r.get("tp"), dir_txt, r.get("first"), r.get("last")])
-            secs.append((f"시내버스 노선 {fmt(len(lst))}개",
-                         "첫차·막차는 기점 출발 기준입니다. 출발 시각은 교통 상황에 따라 달라질 수 있습니다.",
-                         _table(["노선", "구분", "운행 방면", "첫차", "막차"], rows)))
+                first, last = r.get("first"), r.get("last")
+                if first and last and first != last:
+                    span = f'<span class="nw">{esc(first)}~{esc(last)}</span>'
+                else:
+                    span = f'<span class="nw">{esc(first or last or "")}</span>'
+                rows.append([f'<span class="nw">{esc(r.get("no"))}</span>', esc(dir_txt), span])
+            kinds = {r.get("tp") for r in lst if r.get("tp")}
+            note = "첫차·막차는 기점 출발 기준입니다. 출발 시각은 교통 상황에 따라 달라질 수 있습니다."
+            if len(kinds) == 1:
+                note = f"전 노선 {next(iter(kinds))}입니다. " + note
+            secs.append((f"시내버스 노선 {fmt(len(lst))}개", note,
+                         _table_cells(["노선", "운행 방면", "운행 시각"], rows)))
     cc = [x for x in (bus.get("city_codes") or []) if isinstance(x, dict)]
     if cc:
         secs.append(("시내버스 운영 정보", "", _table(
@@ -1774,17 +1796,24 @@ def _terminal_train_sections(data) -> list:
         info = " · ".join(str(x) for x in (t.get("addr"), t.get("tel")) if x)
         has_fare = any(r.get("fare") for r in rs)
         has_dur = any(r.get("dur") for r in rs)
-        head = ["행선지", "구분"] + (["요금"] if has_fare else []) + (["소요"] if has_dur else [])
+        head = ["행선지"]
+        if has_fare:
+            head.append("요금")
+        if has_dur:
+            head.append("소요")
         head += ["출발 시각", "하루 편수", "비고"]
         rows = []
         for r in rs:
             times = [str(x) for x in (r.get("times") or []) if x]
-            row = [r.get("dest"), r.get("kind")]
+            row = [f'<span class="nw">{esc(r.get("dest"))}</span>']
             if has_fare:
-                row.append(r.get("fare"))
+                row.append(esc(r.get("fare") or ""))
             if has_dur:
-                row.append(r.get("dur"))
-            row += [" · ".join(times), f"{len(times)}회" if times else "", r.get("note")]
+                row.append(esc(r.get("dur") or ""))
+            row.append(" · ".join(f'<span class="nw">{esc(x)}</span>' for x in times)
+                       if times else "출발 시각은 예매처 확인")
+            row.append(f'<span class="nw">{len(times)}회</span>' if times else "")
+            row.append(esc(r.get("note") or ""))
             rows.append(row)
         kind_n = Counter(r.get("kind") for r in rs if r.get("kind"))
         kind_txt = " · ".join(f"{k} {n}" for k, n in kind_n.items())
@@ -1794,7 +1823,7 @@ def _terminal_train_sections(data) -> list:
             desc_bits.append(f'<p class="desc">{esc(name)} — {esc(info)}</p>')
         if kind_txt:
             desc_bits.append(f'<p class="meta">{esc(kind_txt)}</p>')
-        secs.append((title, t.get("note") or "", "\n".join(desc_bits + [_table(head, rows)])))
+        secs.append((title, t.get("note") or "", "\n".join(desc_bits + [_table_cells(head, rows)])))
     ts = [x for x in (data.get("trains") or []) if isinstance(x, dict)]
     if ts:
         bits = ['<ul class="list">']
