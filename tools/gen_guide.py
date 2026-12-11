@@ -356,6 +356,15 @@ def has_bus(bus) -> bool:
     return False
 
 
+def _event_end_day(period) -> str:
+    """기간 문자열(예: '2026-12-05(토)~2026-12-27(일)')의 마지막 날짜를 YYYY-MM-DD 로. 날짜가 없으면 ''."""
+    ds = re.findall(r"(\d{4})-(\d{1,2})-(\d{1,2})", str(period or ""))
+    if not ds:
+        return ""
+    y, m, d = ds[-1]
+    return f"{int(y):04d}-{int(m):02d}-{int(d):02d}"
+
+
 class Site:
     def __init__(self, repo: Path):
         self.repo = repo
@@ -381,7 +390,11 @@ class Site:
         self.park_extra = [p for p in self.parks
                            if (p.get("n"), p.get("addr")) not in {(q.get("n"), q.get("addr")) for q in self.park}]
         self.kids = [k for k in (self.data.get("kids") or []) if isinstance(k, dict)]
-        self.events = [e for e in (self.data.get("events") or []) if isinstance(e, dict)]
+        # 이미 끝난 행사는 정적 가이드에서도 넣지 않는다 — 사이트의 EV_TODAY 필터와 같은 기준.
+        #   period 의 마지막 날짜가 배포일(meta.updated)보다 이전이면 지난 행사, 날짜가 없으면(연중·상설) 남긴다.
+        today = self.updated or ""
+        self.events = [e for e in (self.data.get("events") or []) if isinstance(e, dict)
+                       and not (today and (_event_end_day(e.get("period")) or today) < today)]
         deals = self.data.get("deals") or {}
         self.brands = [b for b in (deals.get("brands") or []) if isinstance(b, dict)]
         self.deals_updated = deals.get("updated") or self.updated
