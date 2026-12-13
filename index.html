@@ -2341,8 +2341,8 @@ function kidCard(k){
 }
 
 function eventCard(e){
-  const isFest = e.tlabel === '축제·행사' || e.kind === 'festival' || e.kind === 'fest' || e.kind === 'exp' || e.kind === 'market';
-  const isExh = !isFest && (e.tlabel === '전시' || e.kind === 'exh' || e.kind === 'exhibition' || !!e.exh);
+  const isFest = e.tlabel ? e.tlabel === '축제·행사' : (e.kind === 'festival' || e.kind === 'fest' || e.kind === 'exp' || e.kind === 'market');
+  const isExh = !isFest && (e.tlabel ? e.tlabel === '전시' : (e.kind === 'exh' || e.kind === 'exhibition' || !!e.exh));
   const m = isFest ? META.festival : META.perf;
   const kindBadge = isFest
     ? `<span class="badge fest">${svg('star')}축제·행사</span>`
