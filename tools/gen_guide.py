@@ -1765,7 +1765,7 @@ def _routes_sections(bus):
             if len(kinds) == 1:
                 note = f"전 노선 {next(iter(kinds))}입니다. " + note
             secs.append((f"시내버스 노선 {fmt(len(lst))}개", note,
-                         _table_cells(["노선", "운행 방면", "운행 시각"], rows)))
+                         _table_cells(["노선", "운행 방면", "첫차·막차"], rows)))
     cc = [x for x in (bus.get("city_codes") or []) if isinstance(x, dict)]
     if cc:
         secs.append(("시내버스 운영 정보", "", _table(
