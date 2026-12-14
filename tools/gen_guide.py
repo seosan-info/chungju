@@ -253,7 +253,10 @@ def site_info(repo: Path, data: dict) -> dict:
     m = re.search(r"<title>(.*?)</title>", src, re.S)
     title = re.sub(r"\s+", " ", m.group(1)).strip() if m else repo.name
     label = re.split(r"\s+[—–|]\s+", title)[0].strip()
-    for suf in (" 생활정보", "생활정보"):
+    ogsm = re.search(r'<meta property="og:site_name" content="(.*?)">', src, re.S)
+    if ogsm:
+        label = re.sub(r"\s+", " ", ogsm.group(1)).strip()
+    for suf in (" 통합생활정보", " 생활정보", "통합생활정보", "생활정보"):
         if label.endswith(suf):
             label = label[: -len(suf)].strip()
     dm = re.search(r'<meta name="description" content="(.*?)"', src, re.S)
