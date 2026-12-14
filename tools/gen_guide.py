@@ -197,9 +197,40 @@ def _extract_array(src: str, varname: str):
     return None
 
 
+def _load_split_data(repo: Path, src: str) -> dict:
+    """index.html 의 DATA 가 ./data/*.json 으로 분리된 사이트(2026-12-14 경량화)용 로더.
+
+    index.html 의 SITE_DATA_SRC 목록을 따라 places·kids·rest 를 합쳐 예전과 같은 dict 를 만든다.
+    """
+    data = {"places": [], "kids": [], "parks": [], "events": [], "deals": {"brands": []}, "bus": {}, "meta": {}}
+    m = re.search(r"const SITE_DATA_SRC\s*=\s*(\{.*?\});", src, re.S)
+    spec = json.loads(m.group(1)) if m else {}
+    for key in ("places", "kids"):
+        for u in spec.get(key) or []:
+            f = repo / u.lstrip("./")
+            data.setdefault(key, []).extend(json.loads(f.read_text(encoding="utf-8")))
+    for u in spec.get("rest") or []:
+        f = repo / u.lstrip("./")
+        for k, v in json.loads(f.read_text(encoding="utf-8")).items():
+            data[k] = v
+    if not spec:
+        for f in sorted((repo / "data").glob("places*.json")):
+            data["places"].extend(json.loads(f.read_text(encoding="utf-8")))
+        for f in sorted((repo / "data").glob("kids*.json")):
+            data["kids"].extend(json.loads(f.read_text(encoding="utf-8")))
+        rf = repo / "data" / "rest.json"
+        if rf.is_file():
+            for k, v in json.loads(rf.read_text(encoding="utf-8")).items():
+                data[k] = v
+    return data
+
+
 def load_data(repo: Path) -> dict:
     src = (repo / "index.html").read_text(encoding="utf-8")
-    data = _extract_object(src)
+    if re.search(r'const DATA = \{"places":\[\]', src):
+        data = _load_split_data(repo, src)
+    else:
+        data = _extract_object(src)
     # 병의원 데이터가 별도 파일로 분리된 사이트(iksan, jeongeup 등) 병합
     for m in re.finditer(r'<script src="([^"]*data-[^"]+\.js)"', src):
         f = repo / m.group(1)
