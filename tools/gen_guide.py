@@ -845,6 +845,11 @@ def parse_period(text):
 def event_ld(e: dict) -> dict:
     o = {"@type": "Event", "name": e.get("name") or ""}
     s, en = parse_period(e.get("period"))
+    ISO_D = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+    if not s and ISO_D.match(str(e.get("a") or "")):
+        s = str(e["a"])
+    if not en and ISO_D.match(str(e.get("b") or "")):
+        en = str(e["b"])
     if s:
         o["startDate"] = s
     if en and (not s or en >= s):
@@ -1198,7 +1203,9 @@ def build_event_page(site: Site, tabs: list):
         body.append("</ul>")
     if not items:
         body.append('<p class="note">이 사이트에는 해당 자료가 아직 없습니다.</p>')
-    with_dates = [e for e in items if parse_period(e.get("period"))[0]]
+    _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+    with_dates = [e for e in items if parse_period(e.get("period"))[0]
+                  or _ISO.match(str(e.get("b") or e.get("a") or ""))]
     ld = itemlist_ld(h1, site.base + path, with_dates, event_ld)
     return path, title, desc, h1, lead, "\n".join(body), ld
 
