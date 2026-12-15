@@ -1878,7 +1878,7 @@ const termEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, m => ({ '&':'
    Googlebot 은 URL 하나를 2MB까지만 읽는다. 그래서 index.html 안에 있던 큰 JSON(장소·나들이·행사·할인)을
    ./data/*.json 으로 빼고, 아래 로더가 fetch 로 받아 DATA 에 채운 뒤에 첫 화면을 그린다. (2026-12-14 경량화)
    자료를 고칠 때는 index.html 이 아니라 data/ 안의 JSON 을 고친다. */
-const DATA = {"places":[],"kids":[],"parks":[],"events":[],"deals":{"brands":[]},"bus":{},"terminals":[],"trains":[],"train_note":"","meta":{"n_deal":0,"n_event":0,"months":["2026-12"],"updated":"2026-12-16"}};
+const DATA = {"places":[],"kids":[],"parks":[],"events":[],"deals":{"brands":[]},"bus":{},"terminals":[],"trains":[],"train_note":"","meta":{}};
 
 const PLACES = DATA.places, KIDS = DATA.kids, PARKS = DATA.parks;
 /* 오늘(KST) 자정 — 종료일이 오늘보다 이전인 지난 행사는 목록에서 뺀다. */
