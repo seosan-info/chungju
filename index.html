@@ -3824,8 +3824,8 @@ function nsItems(path, params){
   if (!q.has('cityCode') && typeof NS_CITY !== 'undefined' && NS_CITY) q.set('cityCode', NS_CITY);   /* TAGO 조회 cityCode 필수 — 누락 시 Worker 기본 34050(서산)로 조회됨 */
   /* 응답 없는 1개 노선이 전체를 붙잡지 않게 4.5초에 끊는다 */
   const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  const ms = (path.indexOf('getSttnNoList') >= 0) ? 9000
-    : (/getSttnThrghRouteList|getRouteAcctoThrghSttnList/.test(path) ? 6000 : 4500);   /* 정류장 전체 목록은 길게, 개별 노선은 짧게 */
+  const ms = (path.indexOf('getSttnNoList') >= 0) ? 18000
+    : (/getSttnThrghRouteList|getRouteAcctoThrghSttnList/.test(path) ? 10000 : 4500);   /* 정류장 전체 목록은 길게, 개별 노선은 짧게 */
   const tm = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch(e){} }, ms) : null;
   const opt = { cache:'no-store' };
   if (ctrl) opt.signal = ctrl.signal;
